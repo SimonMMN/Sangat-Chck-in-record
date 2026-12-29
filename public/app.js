@@ -4,7 +4,12 @@ const btn=(label,fn,cls='')=>'<button type="button" class="'+cls+'" data-i="'+(a
 document.onclick=e=>{let b=e.target.closest('[data-i]');if(b)actions[b.dataset.i]()}
 function notice(s){clearTimeout(timer);$('[role=status]').textContent=s;timer=setTimeout(()=>$('[role=status]').textContent='',3500)}
 async function api(op,args={}){
- const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,g,id,...args})})
+ const pages=location.origin==='https://simonmmn.github.io'
+ const headers={'Content-Type':'application/json'}
+ if(pages&&sessionStorage.sangatToken)headers.Authorization='Bearer '+sessionStorage.sangatToken
+ const res=await fetch(pages?'https://sangat-france.simon-minyem-mi-ngui-cbe.workers.dev/api':'/api',{method:'POST',credentials:pages?'omit':'same-origin',headers,body:JSON.stringify({op,g,id,...args})})
+ const fresh=res.headers.get('X-Sangat-Session')
+ if(pages&&fresh)sessionStorage.sangatToken=fresh==='logout'?'':fresh
  const data=await res.json()
  if(data.error)throw Error(data.error)
  return data
@@ -22,7 +27,7 @@ async function mutate(op,b={},msg='Modifications enregistrées'){
  try{let r=await api(op,b);dialog.close()
  if(op==='create'){localStorage.group=g=r.g;id='';page='Accueil'}
  if(op==='logout'){id='';page='Accueil'}
- if(op==='tablet'){sessionStorage.meeting=id;location.replace('/');return}
+ if(op==='tablet'){sessionStorage.meeting=id;location.reload();return}
  if(op==='login'&&!id)page='Administration'
  if(op==='event'){month=b.date.slice(0,7);page=b.date<D.today?'Satsangs précédents':'Accueil';id=''}
  await load();notice(msg)
@@ -62,7 +67,7 @@ function render(){
  const past=events.filter(e=>e.date<D.today),next=events.filter(e=>e.date>=D.today)
  meeting=events.find(e=>e.id===id)
  group.innerHTML=D.kiosk?esc(label):'<select aria-label="Groupe">'+D.groups.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===g?'selected':'')+'>'+esc(x.label)+'</option>').join('')+'</select>'
- if(!D.kiosk)group.firstChild.onchange=e=>{localStorage.group=e.target.value;sessionStorage.clear();location.reload()}
+ if(!D.kiosk)group.firstChild.onchange=e=>{localStorage.group=e.target.value;sessionStorage.removeItem('meeting');location.reload()}
  nav.innerHTML=D.kiosk?btn('Quitter la tablette',()=>mutate('logout',{},'Session fermée')):['Accueil','Satsangs précédents','Statistiques','Administration'].map(x=>btn(x,x==='Administration'&&!admin?login:()=>go(x),page===x?'active':'')).join('')+(admin?btn('Déconnexion',()=>mutate('logout',{},'Session fermée')):'')
  let html=''
  if(meeting){
@@ -86,7 +91,7 @@ async function load(){
  let d=await api('view')
  if(d.setup){main.innerHTML='<label>Initialisation privée<input type="file"></label>';$('input').onchange=async e=>{try{await api('init',JSON.parse(await e.target.files[0].text()));location.reload()}catch(err){notice(err.message)}};return}
  D=d;admin=D.admin;events=D.events.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));people=D.people.sort((a,b)=>(a.first+a.last).localeCompare(b.first+b.last,'fr'))
- if(!D.kiosk&&!admin){id='';sessionStorage.clear()}
+ if(!D.kiosk&&!admin){id='';sessionStorage.removeItem('meeting')}
  render()
 }
 load().catch(()=>{main.textContent='Connexion impossible. Actualisez la page.'})
