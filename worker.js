@@ -16,14 +16,19 @@ export class Book{
  }
  async fetch(r){
  const sql=this.sql,headers={'Cache-Control':'no-store'}
+ const pages=r.headers.get('Origin')==='https://simonmmn.github.io'
+ if(pages){
+ Object.assign(headers,{'Access-Control-Allow-Origin':'https://simonmmn.github.io','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Expose-Headers':'X-Sangat-Session','Vary':'Origin'})
+ if(r.method==='OPTIONS')return new Response(null,{status:204,headers})
+ }
  const send=x=>Response.json(x,{headers})
  try{
- check(r.method==='POST'&&r.headers.get('Origin')===new URL(r.url).origin&&r.headers.get('Content-Type')==='application/json')
+ check(r.method==='POST'&&(pages||r.headers.get('Origin')===new URL(r.url).origin)&&r.headers.get('Content-Type')==='application/json')
  const raw=await r.text();check(raw.length<50000)
  const b=JSON.parse(raw),{op,g='paris',id,pid}=b,now=Date.now()
  const str=(k,req=true)=>{let v=String(b[k]??'').trim();check(v.length<=200&&(!req||v),'Champ invalide');return v}
- const token=r.headers.get('Cookie')?.match(/(?:^|; )sid=([a-f0-9-]+)/)?.[1]||''
- const cookie=t=>headers['Set-Cookie']='sid='+t+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age='+(t?14400:0)
+ const token=pages?(r.headers.get('Authorization')?.match(/^Bearer ([a-f0-9-]+)$/)?.[1]||''):r.headers.get('Cookie')?.match(/(?:^|; )sid=([a-f0-9-]+)/)?.[1]||''
+ const cookie=t=>pages?(headers['X-Sangat-Session']=t||'logout'):headers['Set-Cookie']='sid='+t+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age='+(t?14400:0)
  const session=scope=>{let t=uid();sql('delete from sessions where token=? or expires<=?',token,now);sql('insert into sessions values(?,?,?)',t,scope,now+14400000);cookie(t)}
  const read=k=>JSON.parse(sql('select data from groups_data where id=?',k)[0]?.data||'null')
  const save=(k,d)=>sql('update groups_data set data=? where id=?',JSON.stringify(d),k)
