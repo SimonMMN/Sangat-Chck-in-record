@@ -79,7 +79,11 @@ export class Book{
  const fields={date,time:str('time',false),place:str('place',!e),theme:str('theme',!e)}
  if(e)Object.assign(e,fields);else d.events.push({...fields,id:uid(),ids:[]})
  }else if(op==='edit'&&p)Object.assign(p,person(),{note:str('note',false)})
- else if(op==='remove'&&e&&p)e.ids=e.ids.filter(x=>x!==pid)
+ else if(op==='remove'&&e&&p){
+ const duplicate=p.note?.startsWith('Doublon possible')&&!p.email&&d.people.some(q=>q.id!==pid&&q.first===p.first&&q.last===p.last&&e.ids.includes(q.id))
+ e.ids=e.ids.filter(x=>x!==pid)
+ if(duplicate&&!d.events.some(x=>x.ids.includes(pid)))d.people=d.people.filter(x=>x.id!==pid)
+ }
  else if(op==='join'&&e&&e.date<=today){
  let key=pid
  if(!pid){
