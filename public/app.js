@@ -49,7 +49,7 @@ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 document.oninput=ev=>{if(ev.target.type==='search')ev.target.parentElement.querySelectorAll('.person').forEach(x=>x.hidden=!norm(x.textContent).includes(norm(ev.target.value)))}
 function profile(p={}){
  const history=events.filter(e=>e.ids.includes(p.id))
- pop(p.id?'Fiche personnelle':'Première visite',field('first','Prénom ou désignation',p.first,'text',true)+field('last','Nom',p.last,'text',!admin)+field('email','Adresse e-mail',p.email,'email',!admin)+'<label>Initié <select name="initiated"><option value="yes">Oui</option><option value="no" '+(p.initiated===false?'selected':'')+'>Non</option></select></label><p></p>'+(p.id?field('note','Note de vérification',p.note)+'<h3>Participations · '+history.length+'</h3>'+history.map(card).join('')+(meeting?.ids.includes(p.id)?btn('Retirer de cette réunion',()=>confirm('Retirer cette présence ?')&&mutate('remove',{pid:p.id}))+'<p></p>':''):''),b=>mutate(p.id?'edit':'join',{...b,pid:p.id},p.id?'Fiche mise à jour':'Merci, présence enregistrée !'),p.id?'Enregistrer':'Je suis présent')
+ pop(p.id?'Fiche personnelle':'Première visite',field('first','Prénom ou désignation',p.first,'text',true)+field('last','Nom',p.last,'text',!admin)+field('email','Adresse e-mail',p.email,'email',!admin)+field('phone','Numéro de téléphone',p.phone,'tel')+'<label>Initié <select name="initiated"><option value="yes">Oui</option><option value="no" '+(p.initiated===false?'selected':'')+'>Non</option></select></label><p></p>'+(p.id?field('note','Note de vérification',p.note)+'<h3>Participations · '+history.length+'</h3>'+history.map(card).join('')+(meeting?.ids.includes(p.id)?btn('Retirer de cette réunion',()=>confirm('Retirer cette présence ?')&&mutate('remove',{pid:p.id}))+'<p></p>':''):''),b=>mutate(p.id?'edit':'join',{...b,pid:p.id},p.id?'Fiche mise à jour':'Merci, présence enregistrée !'),p.id?'Enregistrer':'Je suis présent')
 }
 function register(){
  pop('Ajouter une présence','<div class="row">'+btn('Déjà venu',()=>pop('Votre prénom',directory(people.filter(p=>!meeting.ids.includes(p.id)),p=>pop(p.first+' '+p.last,'<p>'+date(meeting.date)+'</p>'+btn('Je suis présent',()=>mutate('join',{pid:p.id},'Merci, présence enregistrée !'),'primary')))),'primary')+btn('Jamais venu',()=>profile())+'</div>')
@@ -64,7 +64,7 @@ function chart(past){
   a.sum+=e.n;a.n++;a.max=Math.max(a.max,e.n)
  }
  const rows=[...groups.values()].map(a=>({label:a.date.slice(0,period).split('-').reverse().join('/'),v:[a.sum,a.max,a.sum/a.n]}))
- const names=['Somme','Maximum','Moyenne'],colors=['#086ca8','#9b4a08','#007765']
+ const names=['Total','Maximum','Moyenne'],colors=['#086ca8','#9b4a08','#007765']
  const active=period===10?[0]:[...curves].sort()
  const fmt=x=>x.toLocaleString('fr-FR',{maximumFractionDigits:2})
  let html='<h2>Évolution des présences</h2><div class="row">'+['Par satsang','Par mois','Par an'].map((x,i)=>btn(x,()=>{period=[10,7,4][i];render()},period===[10,7,4][i]?'active':'')).join('')+'</div><p>'+past.reduce((a,e)=>a+e.n,0)+' présences · '+past.length+' satsangs renseignés</p>'
