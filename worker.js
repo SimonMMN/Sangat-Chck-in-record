@@ -11,6 +11,7 @@ export class Book{
  this.state=state
  this.sql=(q,...p)=>[...state.storage.sql.exec(q,...p)]
  this.sql('CREATE TABLE IF NOT EXISTS groups_data(id TEXT PRIMARY KEY, label TEXT UNIQUE, data TEXT)')
+ this.sql("UPDATE OR IGNORE groups_data SET label=? WHERE id='paris' AND label=?", 'Paris · Betta Mouangue','Paris · Betta Mouange')
  this.sql('CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, scope TEXT, expires INTEGER)')
  this.sql('CREATE TABLE IF NOT EXISTS limits(ip TEXT PRIMARY KEY, n INTEGER, expires INTEGER)')
  }
@@ -36,7 +37,7 @@ export class Book{
  if(op==='init'){
  check(!read('root')&&hex(await crypto.subtle.digest('SHA-256',enc(b.key)))==='94323a9e80354ebaf2f4d929dc7df9c53e09a58cabb9468c7c710ffe8c9020f5')
  const root=b.root,pass=b.code
- this.state.storage.transactionSync(()=>{add('root','', {pass:root});add('paris','Paris · Betta Mouange',{pass,people:b.people,events:b.events})})
+ this.state.storage.transactionSync(()=>{add('root','', {pass:root});add('paris','Paris · Betta Mouangue',{pass,people:b.people,events:b.events})})
  return send({})
  }
  if(!read('root'))return send({setup:true})
