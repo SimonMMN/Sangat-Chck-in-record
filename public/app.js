@@ -1,5 +1,5 @@
 const $=q=>document.querySelector(q), main=$('main'), dialog=$('dialog'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-let g=localStorage.group||'paris',id=sessionStorage.meeting||'',page='Accueil',month='',period=10,D,events,people,admin,meeting,actions=[],timer
+let g=localStorage.group||'paris',id='',page='Accueil',month='',period=10,D,events,people,admin,meeting,actions=[],timer
 const btn=(label,fn,cls='')=>'<button type="button" class="'+cls+'" data-i="'+(actions.push(fn)-1)+'">'+label+'</button>'
 document.onclick=e=>{let b=e.target.closest('[data-i]');if(b)actions[b.dataset.i]()}
 function notice(s){clearTimeout(timer);$('[role=status]').textContent=s;timer=setTimeout(()=>$('[role=status]').textContent='',3500)}
@@ -27,7 +27,6 @@ async function mutate(op,b={},msg='Modifications enregistrées'){
  try{let r=await api(op,b);dialog.close()
  if(op==='create'){localStorage.group=g=r.g;id='';page='Accueil'}
  if(op==='logout'){id='';page='Accueil'}
- if(op==='tablet'){sessionStorage.meeting=id;location.reload();return}
  if(op==='login'&&!id)page='Administration'
  if(op==='event'){month=b.date.slice(0,7);page=b.date<D.today?'Satsangs précédents':'Accueil';id=''}
  await load();notice(msg)
@@ -50,29 +49,56 @@ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 document.oninput=ev=>{if(ev.target.type==='search')ev.target.parentElement.querySelectorAll('.person').forEach(x=>x.hidden=!norm(x.textContent).includes(norm(ev.target.value)))}
 function profile(p={}){
  const history=events.filter(e=>e.ids.includes(p.id))
- pop(p.id?'Fiche personnelle':'Première visite',field('first','Prénom ou désignation',p.first,'text',true)+field('last','Nom',p.last,'text',!admin)+field('email','Adresse e-mail',p.email,'email',!admin)+(p.id?field('note','Note de vérification',p.note)+'<h3>Participations · '+history.length+'</h3>'+history.map(card).join('')+(meeting?.ids.includes(p.id)?btn('Retirer de cette réunion',()=>confirm('Retirer cette présence ?')&&mutate('remove',{pid:p.id}))+'<p></p>':''):'')+(!admin?'<p>Votre nom et votre e-mail seront accessibles aux responsables. Votre prénom et l’initiale du nom seront visibles sur la tablette des rencontres.</p><label><input type="checkbox" required> J’accepte cet enregistrement.</label><p></p>':''),b=>mutate(p.id?'edit':'join',{...b,pid:p.id},p.id?'Fiche mise à jour':'Merci, présence enregistrée !'),p.id?'Enregistrer':'Je suis présent')
+ pop(p.id?'Fiche personnelle':'Première visite',field('first','Prénom ou désignation',p.first,'text',true)+field('last','Nom',p.last,'text',!admin)+field('email','Adresse e-mail',p.email,'email',!admin)+'<label>Initié <select name="initiated"><option value="yes">Oui</option><option value="no" '+(p.initiated===false?'selected':'')+'>Non</option></select></label><p></p>'+(p.id?field('note','Note de vérification',p.note)+'<h3>Participations · '+history.length+'</h3>'+history.map(card).join('')+(meeting?.ids.includes(p.id)?btn('Retirer de cette réunion',()=>confirm('Retirer cette présence ?')&&mutate('remove',{pid:p.id}))+'<p></p>':''):''),b=>mutate(p.id?'edit':'join',{...b,pid:p.id},p.id?'Fiche mise à jour':'Merci, présence enregistrée !'),p.id?'Enregistrer':'Je suis présent')
 }
 function register(){
- pop('Enregistrer une présence','<div class="row">'+btn('Déjà venu',()=>pop('Votre prénom',directory(people.filter(p=>!meeting.ids.includes(p.id)),p=>pop(p.first+' '+p.last,'<p>'+date(meeting.date)+'</p>'+btn('Je suis présent',()=>mutate('join',{pid:p.id},'Merci, présence enregistrée !'),'primary')))),'primary')+btn('Jamais venu',()=>profile())+'</div>')
+ pop('Ajouter une présence','<div class="row">'+btn('Déjà venu',()=>pop('Votre prénom',directory(people.filter(p=>!meeting.ids.includes(p.id)),p=>pop(p.first+' '+p.last,'<p>'+date(meeting.date)+'</p>'+btn('Je suis présent',()=>mutate('join',{pid:p.id},'Merci, présence enregistrée !'),'primary')))),'primary')+btn('Jamais venu',()=>profile())+'</div>')
 }
+const curves=new Set([0])
 function chart(past){
- let data={}
- for(let e of past){let key=e.date.slice(0,period)+(period===10?' '+e.id:'');data[key]=(data[key]||0)+e.n}
- const values=Object.values(data),max=Math.max(1,...values),w=Math.max(320,values.length*112),points=values.map((v,i)=>[56+i*(w-112)/Math.max(1,values.length-1),162-v/max*125])
- return '<h2>Évolution des présences</h2><div>'+['Par satsang','Par mois','Par an'].map((x,i)=>btn(x,()=>{period=[10,7,4][i];render()},period===[10,7,4][i]?'active':'')).join('')+'</div><p>'+values.reduce((a,b)=>a+b,0)+' présences · '+past.length+' satsangs renseignés</p><div class="scroll"><svg class="chart" width="'+w+'" height="210"><path stroke="#baddf3" d="M0 162H'+w+' M0 100H'+w+' M0 37H'+w+'"/><polyline fill="none" stroke="#1486b7" stroke-width="3" points="'+points.join(' ')+'"/>'+points.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="5" fill="#087ca3"/><g text-anchor="middle" fill="#134872"><text x="'+x+'" y="'+(y-12)+'">'+values[i]+'</text><text x="'+x+'" y="194">'+Object.keys(data)[i].split(' ')[0].split('-').reverse().join('/')+'</text></g>').join('')+'</svg></div>'
+ const groups=new Map()
+ for(const e of past){
+  const k=period===10?e.id:e.date.slice(0,period)
+  if(!groups.has(k))groups.set(k,{date:e.date,sum:0,n:0,max:0})
+  const a=groups.get(k)
+  a.sum+=e.n;a.n++;a.max=Math.max(a.max,e.n)
+ }
+ const rows=[...groups.values()].map(a=>({label:a.date.slice(0,period).split('-').reverse().join('/'),v:[a.sum,a.max,a.sum/a.n]}))
+ const names=['Somme','Maximum','Moyenne'],colors=['#086ca8','#9b4a08','#007765']
+ const active=period===10?[0]:[...curves].sort()
+ const fmt=x=>x.toLocaleString('fr-FR',{maximumFractionDigits:2})
+ let html='<h2>Évolution des présences</h2><div class="row">'+['Par satsang','Par mois','Par an'].map((x,i)=>btn(x,()=>{period=[10,7,4][i];render()},period===[10,7,4][i]?'active':'')).join('')+'</div><p>'+past.reduce((a,e)=>a+e.n,0)+' présences · '+past.length+' satsangs renseignés</p>'
+ if(!rows.length)return html
+ if(period!==10)html+='<p>Afficher une ou plusieurs courbes par période</p><div class="row">'+names.map((name,i)=>btn('<svg width="16" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="'+colors[i]+'"/></svg> '+name+(curves.has(i)?' ✓':''),()=>{if(curves.has(i)){if(curves.size>1)curves.delete(i)}else curves.add(i);render()},curves.has(i)?'active':'').replace('<button ','<button aria-pressed="'+curves.has(i)+'" ')).join('')+'</div><p>Le maximum et la moyenne indiquent le nombre de présents par satsang.</p>'
+ const w=Math.max(280,Math.min(840,main.clientWidth-64),rows.length*110)
+ const x=i=>rows.length===1?w/2:58+i*(w-108)/(rows.length-1)
+ const top=Math.max(1,...rows.flatMap(r=>active.map(j=>r.v[j])))
+ const y=v=>172-140*v/top
+ let svg='<svg class="chart" width="'+w+'" height="212" role="img" aria-label="Présences par période">'
+ for(let i=0;i<5;i++){
+  const v=top*i/4
+  svg+='<path stroke="#d7e8f4" d="M46 '+y(v)+'H'+w+'"/><text font-size="12" fill="#466582" text-anchor="end" x="41" y="'+(y(v)+4)+'">'+fmt(v)+'</text>'
+ }
+ for(const j of active){
+  svg+='<polyline fill="none" stroke="'+colors[j]+'" stroke-width="3" points="'+rows.map((r,i)=>x(i)+','+y(r.v[j])).join(' ')+'"/>'
+  rows.forEach((r,i)=>{const v=r.v[j];svg+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(7-active.indexOf(j)*1.6)+'" fill="'+colors[j]+'"><title>'+names[j]+' · '+fmt(v)+'</title></circle>'
+  if(active.length===1)svg+='<text x="'+x(i)+'" y="'+(y(v)-12)+'" text-anchor="middle" fill="'+colors[j]+'">'+fmt(v)+'</text>'})
+ }
+ svg+=rows.map((r,i)=>'<text x="'+x(i)+'" y="200" font-size="14" text-anchor="middle" fill="#134872">'+r.label+'</text>').join('')+'</svg>'
+ return html+'<div class="scroll">'+svg+'</div>'+(period===10?'':rows.map(r=>'<div class="item"><b>'+r.label+'</b><span>'+active.map(j=>names[j]+' '+fmt(r.v[j]) ).join(' · ')+'</span></div>').join(''))
 }
 function render(){
  actions=[]
  const nav=$('nav'),group=$('#group'),label=D.groups.find(x=>x.id===g).label
  const past=events.filter(e=>e.date<D.today),next=events.filter(e=>e.date>=D.today)
  meeting=events.find(e=>e.id===id)
- group.innerHTML=D.kiosk?esc(label):'<select aria-label="Groupe">'+D.groups.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===g?'selected':'')+'>'+esc(x.label)+'</option>').join('')+'</select>'
- if(!D.kiosk)group.firstChild.onchange=e=>{localStorage.group=e.target.value;sessionStorage.removeItem('meeting');location.reload()}
- nav.innerHTML=D.kiosk?btn('Quitter la tablette',()=>mutate('logout',{},'Session fermée')):['Accueil','Satsangs précédents','Statistiques','Administration'].map(x=>btn(x,x==='Administration'&&!admin?login:()=>go(x),page===x?'active':'')).join('')+(admin?btn('Déconnexion',()=>mutate('logout',{},'Session fermée')):'')
+ group.innerHTML='<select aria-label="Groupe">'+D.groups.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===g?'selected':'')+'>'+esc(x.label)+'</option>').join('')+'</select>'
+ group.firstChild.onchange=e=>{localStorage.group=e.target.value;location.reload()}
+ nav.innerHTML=['Accueil','Satsangs précédents','Statistiques','Administration'].map(x=>btn(x,x==='Administration'&&!admin?login:()=>go(x),page===x?'active':'')).join('')+(admin?btn('Déconnexion',()=>mutate('logout',{},'Session fermée')):'')
  let html=''
  if(meeting){
  let e=meeting
- html=(D.kiosk?'':btn('‹ Retour',()=>go(page==='Rencontre'&&e.date<D.today?'Satsangs précédents':'Accueil')))+'<section><small>'+date(e.date)+' '+esc(e.time)+'</small><h2>'+esc(e.theme||'Satsang')+'</h2><p>'+esc(e.place)+'</p><div class="row">'+(admin?btn('Modifier',()=>edit(e))+(e.date===D.today?btn('Passer en mode tablette',()=>confirm('Fermer la session admin et ouvrir le pointage ?')&&mutate('tablet'),'primary'):''):'')+((D.kiosk||admin)&&e.date<=D.today?btn('Enregistrer une présence',register,'primary'):'')+'</div><h3>'+count(e)+'</h3>'+(admin||D.kiosk?people.filter(p=>e.ids.includes(p.id)).map(p=>admin?btn(fullname(p)+(p.note?' ⚑':''),()=>profile(p),'item'):'<div class="item">✓ '+fullname(p)+'</div>').join(''):e.date<=D.today?btn(e.date===D.today?'Ouvrir la tablette · Responsable':'Consulter la liste · Administration',login):'')+'</section>'
+ html=(btn('‹ Retour',()=>go(page==='Rencontre'&&e.date<D.today?'Satsangs précédents':'Accueil')))+'<section><small>'+date(e.date)+' '+esc(e.time)+'</small><h2>'+esc(e.theme||'Satsang')+'</h2><p>'+esc(e.place)+'</p><div class="row">'+(admin?btn('Modifier',()=>edit(e)):'')+(admin&&e.date<=D.today?btn('Ajouter une présence',register,'primary'):'')+'</div><h3>'+count(e)+'</h3>'+(admin?people.filter(p=>e.ids.includes(p.id)).map(p=>btn(fullname(p)+(p.note?' ⚑':''),()=>profile(p),'item')).join(''):e.date<=D.today?btn('Consulter la liste · Administration',login):'')+'</section>'
  }else if(page==='Satsangs précédents'){
  month=month||past.at(-1)?.date.slice(0,7)||D.today.slice(0,7)
  html='<h2>Satsangs précédents</h2>'+field('month','Mois et année',month,'month')+(past.filter(e=>e.date.startsWith(month)).map(card).join('')||'<p>Aucune rencontre ce mois-ci.</p>')
@@ -91,9 +117,9 @@ async function load(){
  let d=await api('view')
  if(d.setup){main.innerHTML='<label>Initialisation privée<input type="file"></label>';$('input').onchange=async e=>{try{await api('init',JSON.parse(await e.target.files[0].text()));location.reload()}catch(err){notice(err.message)}};return}
  D=d;admin=D.admin;events=D.events.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));people=D.people.sort((a,b)=>(a.first+a.last).localeCompare(b.first+b.last,'fr'))
- if(!D.kiosk&&!admin){id='';sessionStorage.removeItem('meeting')}
+ if(!admin&&page==='Administration')page='Accueil'
  render()
 }
 load().catch(()=>{main.textContent='Connexion impossible. Actualisez la page.'})
-setInterval(()=>{if(D&&!dialog.open&&!$('input:focus')&&(D.kiosk||page==='Accueil'||admin))load().catch(()=>{})},30000)
+setInterval(()=>{if(D&&!dialog.open&&!$('input:focus')&&(page==='Accueil'||admin))load().catch(()=>{})},30000)
 window.onpageshow=e=>{if(e.persisted)location.reload()}
