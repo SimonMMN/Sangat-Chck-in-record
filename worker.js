@@ -57,27 +57,26 @@ export class Book{
  const root=scope==='root',admin=root||scope===g
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date())
  const e=d.events.find(x=>x.id===id),p=d.people.find(x=>x.id===pid)
- const kiosk=e&&scope===g+'/'+id&&e.date===today
  if(op==='login'){
  const k=b.super?'root':g,pass=read(k).pass
  check(await hash(str('code'),pass.split(':')[0])===pass&&read(k).pass===pass,'Code incorrect')
  session(k);return send({})
  }
- if(op==='view')return send({groups:sql("select id,label from groups_data where id!='root' order by label"),today,admin,root,kiosk:!!kiosk,
- events:d.events.map(({ids,...x})=>({...x,n:ids.length,ids:admin||(kiosk&&id===x.id)?ids:[]})),
- people:admin?d.people:kiosk?d.people.filter(x=>!x.note).map(({first,last,id})=>({first,last:last.slice(0,1)+(last?' .':''),id})):[]})
- if(op==='tablet'){check(admin&&e?.date===today);session(g+'/'+id);return send({})}
+ if(op==='view')return send({groups:sql("select id,label from groups_data where id!='root' order by label"),today,admin,root,
+ events:d.events.map(({ids,...x})=>({...x,n:ids.length,ids:admin?ids:[]})),
+ people:admin?d.people:[]})
  if(op==='password'){
  check(admin&&(!b.super||root)&&str('code').length>=12,'Vérifiez les droits et la longueur du code')
  const k=b.super?'root':g,pass=await hash(str('code'))
  check(sql('select scope from sessions where token=?',token)[0]?.scope===scope)
  const current=read(k);current.pass=pass;save(k,current);sql('delete from sessions where scope=?',k);return send({})
  }
- check(admin||(kiosk&&op==='join'))
+ check(admin)
  const person=()=>{
  let first=str('first'),last=str('last',!admin),email=str('email',!admin)
  check(!email||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email),'Adresse e-mail invalide')
- return {first,last,email}
+ const initiated=b.initiated===undefined?(p?.initiated??true):b.initiated==='yes'
+ return {first,last,email,initiated}
  }
  if(op==='event'){
  const date=str('date');check(/^\d{4}-\d\d-\d\d$/.test(date)&&new Date(date).toISOString().startsWith(date))
