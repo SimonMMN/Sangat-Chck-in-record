@@ -77,7 +77,8 @@ export class Book{
  let first=str('first'),last=str('last',!admin),email=str('email',!admin)
  check(!email||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email),'Adresse e-mail invalide')
  const initiated=b.initiated===undefined?(p?.initiated??true):b.initiated==='yes'
- return {first,last,email,initiated}
+ const phone=b.phone===undefined?(p?.phone??''):str('phone',false)
+ return {first,last,email,initiated,phone}
  }
  if(op==='event'){
  const date=str('date');check(/^\d{4}-\d\d-\d\d$/.test(date)&&new Date(date).toISOString().startsWith(date))
@@ -85,7 +86,7 @@ export class Book{
  if(e)Object.assign(e,fields);else d.events.push({...fields,id:uid(),ids:[]})
  }else if(op==='edit'&&p)Object.assign(p,person(),{note:str('note',false)})
  else if(op==='remove'&&e&&p){
- const duplicate=p.note?.startsWith('Doublon possible')&&!p.email&&d.people.some(q=>q.id!==pid&&q.first===p.first&&q.last===p.last&&e.ids.includes(q.id))
+ const duplicate=p.note?.startsWith('Doublon possible')&&!p.email&&!p.phone&&d.people.some(q=>q.id!==pid&&q.first===p.first&&q.last===p.last&&e.ids.includes(q.id))
  e.ids=e.ids.filter(x=>x!==pid)
  if(duplicate&&!d.events.some(x=>x.ids.includes(pid)))d.people=d.people.filter(x=>x.id!==pid)
  }
