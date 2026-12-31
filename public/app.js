@@ -28,12 +28,18 @@ async function mutate(op,b={},msg='Modifications enregistrées'){
  if(op==='create'){localStorage.group=g=r.g;id='';page='Accueil'}
  if(op==='logout'){id='';page='Accueil'}
  if(op==='login'&&!id)page='Administration'
- if(op==='event'){month=b.date.slice(0,7);page=b.date<D.today?'Satsangs précédents':'Accueil';id=''}
+ if(op==='event'||op==='deleteEvent'){month=b.date.slice(0,7);page=b.date<D.today?'Satsangs précédents':'Accueil';id=''}
  await load();notice(msg)
  }catch(e){if(dialog.open)$('output').textContent=e.message;else notice(e.message);let s=$('form button.primary');if(s)s.disabled=false}
 }
 function login(){pop('Administration',pass+'<label><input type="checkbox" name="super"> Superadministrateur</label><p>Le code local ouvre uniquement le groupe sélectionné.</p>',b=>mutate('login',b,'Connexion réussie'),'Se connecter')}
 function create(){pop('Créer un nouveau satsang',pass+'<p>Choisissez un code unique de 12 caractères minimum.</p>'+field('label','Ville et responsable (public)','','text',true),b=>mutate('create',b,'Groupe créé'),'Créer le groupe')}
+function deleteEvent(e){
+ const title=[date(e.date),e.time,e.theme,e.place].filter(Boolean).join(' · ')
+ const message=e.n?('La suppression effacera aussi '+e.n+' présence'+(e.n>1?'s':'')+' de l’historique et des statistiques. '):'Aucune présence enregistrée. '
+ const snapshot=JSON.stringify([e.date,e.time,e.place,e.theme,e.ids])
+ pop('Supprimer ce satsang ?', '<p><b>'+esc(title)+'</b></p><p>'+message+'Les fiches des participants seront conservées.</p><p>Cette action est irréversible.</p>'+btn('Annuler',()=>dialog.close()),()=>mutate('deleteEvent',{id:e.id,date:e.date,confirmed:true,snapshot},'Satsang supprimé'),'Supprimer définitivement')
+}
 function edit(e={}){
  pop(e.id?'Modifier le satsang':'Programmer un satsang',field('date','Date',e.date||D.today,'date',true)+field('time','Heure de Paris',e.time,'time')+field('place','Lieu',e.place,'text',!e.id)+field('theme','Thème',e.theme,'text',!e.id),b=>mutate('event',{...b,id:e.id||''}))
 }
@@ -98,7 +104,7 @@ function render(){
  let html=''
  if(meeting){
  let e=meeting
- html=(btn('‹ Retour',()=>go(page==='Rencontre'&&e.date<D.today?'Satsangs précédents':'Accueil')))+'<section><small>'+date(e.date)+' '+esc(e.time)+'</small><h2>'+esc(e.theme||'Satsang')+'</h2><p>'+esc(e.place)+'</p><div class="row">'+(admin?btn('Modifier',()=>edit(e)):'')+(admin&&e.date<=D.today?btn('Ajouter une présence',register,'primary'):'')+'</div><h3>'+count(e)+'</h3>'+(admin?people.filter(p=>e.ids.includes(p.id)).map(p=>btn(fullname(p)+(p.note?' ⚑':''),()=>profile(p),'item')).join(''):e.date<=D.today?btn('Consulter la liste · Administration',login):'')+'</section>'
+ html=(btn('‹ Retour',()=>go(page==='Rencontre'&&e.date<D.today?'Satsangs précédents':'Accueil')))+'<section><small>'+date(e.date)+' '+esc(e.time)+'</small><h2>'+esc(e.theme||'Satsang')+'</h2><p>'+esc(e.place)+'</p><div class="row">'+(admin?btn('Modifier',()=>edit(e))+btn('Supprimer le satsang',()=>deleteEvent(e)):'')+(admin&&e.date<=D.today?btn('Ajouter une présence',register,'primary'):'')+'</div><h3>'+count(e)+'</h3>'+(admin?people.filter(p=>e.ids.includes(p.id)).map(p=>btn(fullname(p)+(p.note?' ⚑':''),()=>profile(p),'item')).join(''):e.date<=D.today?btn('Consulter la liste · Administration',login):'')+'</section>'
  }else if(page==='Satsangs précédents'){
  month=month||past.at(-1)?.date.slice(0,7)||D.today.slice(0,7)
  html='<h2>Satsangs précédents</h2>'+field('month','Mois et année',month,'month')+(past.filter(e=>e.date.startsWith(month)).map(card).join('')||'<p>Aucune rencontre ce mois-ci.</p>')
