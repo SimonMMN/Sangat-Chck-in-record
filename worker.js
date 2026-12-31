@@ -80,7 +80,11 @@ export class Book{
  const phone=b.phone===undefined?(p?.phone??''):str('phone',false)
  return {first,last,email,initiated,phone}
  }
- if(op==='event'){
+ if(op==='deleteEvent'){
+ check(e&&id,'Satsang introuvable')
+ check(b.confirmed===true && b.snapshot===JSON.stringify([e.date,e.time,e.place,e.theme,e.ids]),'Satsang modifié. Actualisez la page avant de confirmer.')
+ d.events=d.events.filter(x=>x.id!==id)
+ }else if(op==='event'){
  const date=str('date');check(/^\d{4}-\d\d-\d\d$/.test(date)&&new Date(date).toISOString().startsWith(date))
  const fields={date,time:str('time',false),place:str('place',!e),theme:str('theme',!e)}
  if(e)Object.assign(e,fields);else d.events.push({...fields,id:uid(),ids:[]})
